@@ -29,6 +29,12 @@ local function GetChatWindowCount()
     return NUM_CHAT_WINDOWS or 10
 end
 
+-- Chattynator pools every one of its chat windows under this frame.
+local function GetChattynatorRoot()
+    local api = Chattynator and Chattynator.API
+    return api and api.GetHyperlinkHandler and api.GetHyperlinkHandler() or _G.ChattynatorHyperlinkHandler
+end
+
 local function AddWatchedFrame(frame, reparent)
     if not frame or watchedLookup[frame] then
         return
@@ -99,6 +105,8 @@ local function BuildWatchList()
     for _, name in ipairs(EXTRA_FRAME_NAMES) do
         AddWatchedFrame(_G[name])
     end
+
+    AddWatchedFrame(GetChattynatorRoot())
 
     InstallHooks()
 end

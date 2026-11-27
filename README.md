@@ -17,6 +17,7 @@ Lightweight chat toggle button for World of Warcraft Classic Era and World of Wa
 - Toast popups for missed messages, per channel, with class-coloured sender names.
 - Right-click the button for the missed message list.
 - Drag anchor, size and opacity sliders, bottom-left / bottom-right presets.
+- Works with [Chattynator](https://www.curseforge.com/wow/addons/chattynator)
 
 ## Forever beta notes
 

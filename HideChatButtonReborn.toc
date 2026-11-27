@@ -1,8 +1,8 @@
 ## Interface: 11509, 16001
-## Title: <|cff00ff00HideChatButtonReborn|r> v2.4
+## Title: <|cff00ff00HideChatButtonReborn|r> v2.5
 ## Notes: HideChatButtonReborn - by Jemi
 ## Author: Jamie/Jemi
-## Version: 2.4
+## Version: 2.5
 ## SavedVariables: HideChatButtonRebornDB
 ## SavedVariablesPerCharacter: HideChatButtonRebornCharDB
 ## IconTexture: Interface\ChatFrame\UI-ChatIcon-Chat-Up
