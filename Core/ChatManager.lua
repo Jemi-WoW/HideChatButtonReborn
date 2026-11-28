@@ -4,14 +4,15 @@ local watchedFrames = {}
 local watchedLookup = {}
 local frameStates = {}
 local hookedFrames = {}
-local reparentedFrames = {}
+local editBoxes = {}
 local originalParents = {}
+local originalMouse = {}
 local editModeActive = false
 local editModeHooked = false
 
--- Retail chat code re-shows edit boxes on its own, so they get parked here instead.
-local hiddenHolder = CreateFrame("Frame", nil, UIParent)
-hiddenHolder:Hide()
+-- Edit boxes park in this invisible but shown frame, so Blizzard can still focus them without our help.
+local editBoxHolder = CreateFrame("Frame", nil, UIParent)
+editBoxHolder:SetAlpha(0)
 
 local EXTRA_FRAME_NAMES = {
     "GeneralDockManager",
@@ -35,7 +36,7 @@ local function GetChattynatorRoot()
     return api and api.GetHyperlinkHandler and api.GetHyperlinkHandler() or _G.ChattynatorHyperlinkHandler
 end
 
-local function AddWatchedFrame(frame, reparent)
+local function AddWatchedFrame(frame, isEditBox)
     if not frame or watchedLookup[frame] then
         return
     end
@@ -43,33 +44,39 @@ local function AddWatchedFrame(frame, reparent)
     watchedLookup[frame] = true
     watchedFrames[#watchedFrames + 1] = frame
 
-    if reparent then
-        reparentedFrames[frame] = true
+    if isEditBox then
+        editBoxes[frame] = true
     end
 end
 
-local function HideFrame(frame)
-    if reparentedFrames[frame] then
-        if frame.ClearFocus then
-            frame:ClearFocus()
-        end
-
-        originalParents[frame] = originalParents[frame] or frame:GetParent() or UIParent
-        frame:SetParent(hiddenHolder)
+local function ParkEditBox(editBox)
+    if editBox:GetParent() == editBoxHolder then
+        return
     end
 
-    frame:Hide()
+    -- Hiding mid-typing would otherwise leave keyboard focus in an invisible box.
+    if editBox == _G.ACTIVE_CHAT_EDIT_BOX and editBox.ClearFocus then
+        editBox:ClearFocus()
+    end
+
+    originalParents[editBox] = editBox:GetParent() or UIParent
+    editBox:SetParent(editBoxHolder)
+
+    -- Alpha 0 still catches clicks, which would steal world clicks from players on the classic chat style.
+    originalMouse[editBox] = editBox:IsMouseEnabled()
+    editBox:EnableMouse(false)
 end
 
-local function RestoreFrame(frame)
-    local parent = originalParents[frame]
+local function UnparkEditBox(editBox)
+    local parent = originalParents[editBox]
     if parent then
-        frame:SetParent(parent)
-        originalParents[frame] = nil
+        editBox:SetParent(parent)
+        originalParents[editBox] = nil
     end
 
-    if frameStates[frame] then
-        frame:Show()
+    if originalMouse[editBox] ~= nil then
+        editBox:EnableMouse(originalMouse[editBox])
+        originalMouse[editBox] = nil
     end
 end
 
@@ -77,15 +84,33 @@ local function IsHiddenByAddon()
     return ns:IsChatHidden() and not editModeActive
 end
 
+local function OnEditBoxFocused(editBox)
+    if not IsHiddenByAddon() then
+        return
+    end
+
+    -- The client activates and instantly deactivates chat to refresh it, which must not count as opening it.
+    C_Timer.After(0, function()
+        if IsHiddenByAddon() and editBox == _G.ACTIVE_CHAT_EDIT_BOX then
+            ns:SetChatHidden(false)
+        end
+    end)
+end
+
 local function InstallHooks()
     for _, frame in ipairs(watchedFrames) do
         if not hookedFrames[frame] then
             hookedFrames[frame] = true
-            frame:HookScript("OnShow", function(self)
-                if IsHiddenByAddon() then
-                    self:Hide()
-                end
-            end)
+
+            if editBoxes[frame] then
+                frame:HookScript("OnEditFocusGained", OnEditBoxFocused)
+            else
+                frame:HookScript("OnShow", function(self)
+                    if IsHiddenByAddon() then
+                        self:Hide()
+                    end
+                end)
+            end
         end
     end
 end
@@ -97,7 +122,6 @@ local function BuildWatchList()
         if chatFrame then
             AddWatchedFrame(chatFrame)
             AddWatchedFrame(_G["ChatFrame" .. i .. "Tab"])
-            -- Retail parents the edit box outside the chat frame, so it needs hiding too.
             AddWatchedFrame(_G["ChatFrame" .. i .. "EditBox"], true)
         end
     end
@@ -120,14 +144,33 @@ local function CaptureFrameStates()
 end
 
 local function HideWatchedFrames()
+    -- Edit boxes leave first, so hiding their chat frame never runs Blizzard's edit box OnHide from our code.
     for _, frame in ipairs(watchedFrames) do
-        HideFrame(frame)
+        if editBoxes[frame] then
+            ParkEditBox(frame)
+        end
+    end
+
+    for _, frame in ipairs(watchedFrames) do
+        if not editBoxes[frame] and frame:IsShown() then
+            frameStates[frame] = true
+            frame:Hide()
+        end
     end
 end
 
 local function RestoreWatchedFrames()
+    -- Chat frames come back first, so a returning edit box never lands in a hidden parent.
     for _, frame in ipairs(watchedFrames) do
-        RestoreFrame(frame)
+        if not editBoxes[frame] and frameStates[frame] then
+            frame:Show()
+        end
+    end
+
+    for _, frame in ipairs(watchedFrames) do
+        if editBoxes[frame] then
+            UnparkEditBox(frame)
+        end
     end
 end
 
@@ -156,16 +199,8 @@ local function HookEditMode()
 end
 
 local function EnforceHidden()
-    ns:RefreshWatchedFrames()
-
-    for _, frame in ipairs(watchedFrames) do
-        if frame:IsShown() then
-            if not reparentedFrames[frame] then
-                frameStates[frame] = true
-            end
-            HideFrame(frame)
-        end
-    end
+    BuildWatchList()
+    HideWatchedFrames()
 end
 
 local clientHooksInstalled = false
@@ -186,30 +221,6 @@ local function InstallClientHooks()
                 end
             end)
         end
-    end
-
-    -- Opening chat input while hidden gets no edit box to focus, so show chat and let it retry.
-    local function HookChatOpener(owner, key)
-        if type(owner) ~= "table" or type(owner[key]) ~= "function" then
-            return
-        end
-
-        hooksecurefunc(owner, key, function(...)
-            if ns:IsChatHidden() then
-                ns:SetChatHidden(false)
-                owner[key](...)
-            end
-        end)
-    end
-
-    -- Not ActivateChat: the client calls it itself to refresh chat at login, which would unhide it.
-    for _, key in ipairs({ "ChatFrame_OpenChat", "ChatFrame_SendTell", "ChatFrame_ReplyTell" }) do
-        HookChatOpener(_G, key)
-    end
-
-    -- Forever moved these onto a namespace; the old globals may no longer be the live path.
-    for _, key in ipairs({ "OpenChat", "SendTell", "ReplyTell" }) do
-        HookChatOpener(_G.ChatFrameUtil, key)
     end
 end
 
@@ -258,11 +269,7 @@ function ns:RefreshWatchedFrames()
     BuildWatchList()
 
     if #watchedFrames > previousCount and IsHiddenByAddon() then
-        for index = previousCount + 1, #watchedFrames do
-            local frame = watchedFrames[index]
-            frameStates[frame] = frame:IsShown() and true or false
-            HideFrame(frame)
-        end
+        HideWatchedFrames()
     end
 end
 

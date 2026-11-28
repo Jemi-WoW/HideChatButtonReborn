@@ -6,10 +6,11 @@ local build = select(4, GetBuildInfo()) or 0
 
 -- Forever reports WOW_PROJECT_MAINLINE, so only the build number tells it apart.
 ns.isForever = build >= 16000 and build < 20000
-ns.isClassicEra = not ns.isForever
+ns.isRetail = build >= 100000
+ns.isClassicEra = build < 16000
 
 -- Retail dropped the battleground chat events in favour of instance chat.
-local UNSUPPORTED_CHAT_EVENTS = ns.isForever and {
+local UNSUPPORTED_CHAT_EVENTS = (ns.isForever or ns.isRetail) and {
     CHAT_MSG_BATTLEGROUND = true,
     CHAT_MSG_BATTLEGROUND_LEADER = true,
 } or {}
@@ -17,7 +18,20 @@ local UNSUPPORTED_CHAT_EVENTS = ns.isForever and {
 local CHECKBOX_TEMPLATES = { "InterfaceOptionsCheckButtonTemplate", "UICheckButtonTemplate" }
 local SLIDER_TEMPLATES = { "OptionsSliderTemplate", "UISliderTemplate" }
 
+-- Retail removed the old options templates, so skip them rather than lean on CreateFrame failing.
+local function TemplateExists(template)
+    if not template or not (C_XMLUtil and C_XMLUtil.GetTemplateInfo) then
+        return true
+    end
+
+    return C_XMLUtil.GetTemplateInfo(template) ~= nil
+end
+
 local function TryCreateFrame(frameType, name, parent, template)
+    if not TemplateExists(template) then
+        return nil
+    end
+
     local ok, frame = pcall(CreateFrame, frameType, name, parent, template)
     if ok and frame then
         return frame
@@ -73,6 +87,10 @@ function ns:GetFontPath(fontObject)
 end
 
 function ns:IsChatEventSupported(event)
+    if C_EventUtils and C_EventUtils.IsEventValid then
+        return C_EventUtils.IsEventValid(event) and true or false
+    end
+
     return not UNSUPPORTED_CHAT_EVENTS[event]
 end
 

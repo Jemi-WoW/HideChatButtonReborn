@@ -8,9 +8,15 @@ local LIST_SHOW_TIME = 6
 local EMPTY_LIST_SHOW_TIME = 2.5
 local MAX_BODY_CHARS = 10
 local MAX_HISTORY = 10
+local HIDDEN_BODY = "(hidden in instance)"
 
 local history = {}
 local missedTotal = 0
+
+-- Midnight hands addons secret chat payloads in instances; they can't be read, compared or measured.
+local IsSecret = issecretvalue or function()
+    return false
+end
 
 local function GetBaseFont()
     return ns:GetFontPath(GameFontHighlight)
@@ -45,12 +51,12 @@ local function GetDefaultColor()
 end
 
 local function GetClassColor(guid)
-    if not guid then
+    if IsSecret(guid) or not guid then
         return GetDefaultColor()
     end
 
     local ok, _, class = pcall(GetPlayerInfoByGUID, guid)
-    local color = ok and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    local color = ok and not IsSecret(class) and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     if color then
         return color.r, color.g, color.b
     end
@@ -171,14 +177,14 @@ local function BuildEntry(event, sender, message, guid)
         return nil
     end
 
-    local nameText = TrimRealm(sender)
-    local bodyText = TrimMessage(message)
+    local nameText = IsSecret(sender) and indicator.label or TrimRealm(sender)
+    local bodyText = IsSecret(message) and HIDDEN_BODY or TrimMessage(message)
     local nameR, nameG, nameB = GetClassColor(guid)
 
     return {
         event = event,
-        sender = sender,
-        guid = guid,
+        sender = not IsSecret(sender) and sender or nil,
+        guid = not IsSecret(guid) and guid or nil,
         indicator = indicator,
         channelText = indicator.text or "?",
         nameText = nameText,

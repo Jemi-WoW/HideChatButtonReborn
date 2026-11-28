@@ -1,6 +1,6 @@
 # HideChatButtonReborn
 
-Lightweight chat toggle button for World of Warcraft Classic Era and World of Warcraft: Forever.
+Lightweight chat toggle button for World of Warcraft Classic Era, World of Warcraft: Forever and Retail (Midnight).
 
 ## Supported clients
 
@@ -8,7 +8,8 @@ Lightweight chat toggle button for World of Warcraft Classic Era and World of Wa
 |---|---|---|
 | Classic Era 1.15.9 | 11509 | `HideChatButtonReborn_Vanilla.toc` |
 | WoW Forever 1.60.1 | 16001 | `HideChatButtonReborn_Camelot.toc` |
-| fallback | 11509, 16001 | `HideChatButtonReborn.toc` |
+| Retail 12.1.5 | 120100, 120105 | `HideChatButtonReborn_Mainline.toc` |
+| fallback | 11509, 16001, 120100, 120105 | `HideChatButtonReborn.toc` |
 
 ## Features
 
@@ -25,6 +26,12 @@ Lightweight chat toggle button for World of Warcraft Classic Era and World of Wa
 - Battleground chat toasts are hidden on Forever: the Retail client has no `CHAT_MSG_BATTLEGROUND` events, instance chat covers battlegrounds instead.
 - `ReloadUI()` is protected on the beta. Type `/reload` instead.
 
+## Retail (Midnight) notes
+
+- Inside instances, Blizzard hands chat messages to addons as secret values that cannot be read. The button indicator, missed-message count and toasts still work, but a toast shows the channel name and `(hidden in instance)` instead of the sender and text.
+- Battleground chat toasts are hidden, same as on Forever.
+- Pressing Enter, Reply or Whisper while chat is hidden opens chat through Blizzard's own code; the addon only notices the input box gained focus and unhides, it never calls chat functions itself.
+
 ## Edit Mode
 
-Both clients ship Edit Mode. While the Edit Mode window is open the chat frames are restored so they can be moved, and hidden again when it closes.
+All clients ship Edit Mode. While the Edit Mode window is open the chat frames are restored so they can be moved, and hidden again when it closes.

@@ -52,7 +52,7 @@ function ns:CreateSettings()
 
     local subtitle = about:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-    subtitle:SetText("Simple and lightweight chat toggle for WoW Classic and WoW Forever.")
+    subtitle:SetText("Simple and lightweight chat toggle for WoW Classic, WoW Forever and Retail.")
 
     local version = about:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     version:SetPoint("TOPLEFT", subtitle, "BOTTOMLEFT", 0, -18)
