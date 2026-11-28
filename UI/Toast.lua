@@ -9,6 +9,17 @@ local EMPTY_LIST_SHOW_TIME = 2.5
 local MAX_BODY_CHARS = 10
 local MAX_HISTORY = 10
 local HIDDEN_BODY = "(hidden in instance)"
+local MASKED_BODY = "(masked)"
+
+-- Streamer Mode (12.1.7+) masks these in Blizzard chat, so toasts must not show them in plain text.
+local STREAMER_MASK_CVARS = {
+    CHAT_MSG_PARTY = "groupMessageMasking",
+    CHAT_MSG_PARTY_LEADER = "groupMessageMasking",
+    CHAT_MSG_RAID = "groupMessageMasking",
+    CHAT_MSG_RAID_LEADER = "groupMessageMasking",
+    CHAT_MSG_RAID_WARNING = "groupMessageMasking",
+    CHAT_MSG_WHISPER = "whisperMessageMasking",
+}
 
 local history = {}
 local missedTotal = 0
@@ -16,6 +27,21 @@ local missedTotal = 0
 -- Midnight hands addons secret chat payloads in instances; they can't be read, compared or measured.
 local IsSecret = issecretvalue or function()
     return false
+end
+
+-- Read CVars directly: Blizzard's masking helper caches them in a Lua table our call would taint.
+local function IsCVarOn(name)
+    if not (C_CVar and C_CVar.GetCVarBool) then
+        return false
+    end
+
+    local ok, value = pcall(C_CVar.GetCVarBool, name)
+    return ok and value == true
+end
+
+local function IsStreamerMasked(event)
+    local cvar = STREAMER_MASK_CVARS[event]
+    return cvar ~= nil and IsCVarOn("streamerMode") and IsCVarOn("streamerNameMasking") and IsCVarOn(cvar)
 end
 
 local function GetBaseFont()
@@ -178,8 +204,16 @@ local function BuildEntry(event, sender, message, guid)
     end
 
     local nameText = IsSecret(sender) and indicator.label or TrimRealm(sender)
-    local bodyText = IsSecret(message) and HIDDEN_BODY or TrimMessage(message)
     local nameR, nameG, nameB = GetClassColor(guid)
+
+    local bodyText
+    if IsSecret(message) then
+        bodyText = HIDDEN_BODY
+    elseif IsStreamerMasked(event) then
+        bodyText = MASKED_BODY
+    else
+        bodyText = TrimMessage(message)
+    end
 
     return {
         event = event,

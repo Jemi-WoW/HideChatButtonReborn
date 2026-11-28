@@ -1,4 +1,4 @@
-## Interface: 120100, 120105
+## Interface: 120100, 120105, 120107
 ## Title: <|cff00ff00HideChatButtonReborn|r> v2.6
 ## Notes: HideChatButtonReborn - by Jemi
 ## Author: Jamie/Jemi

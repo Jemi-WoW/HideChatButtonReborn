@@ -8,8 +8,8 @@ Lightweight chat toggle button for World of Warcraft Classic Era, World of Warcr
 |---|---|---|
 | Classic Era 1.15.9 | 11509 | `HideChatButtonReborn_Vanilla.toc` |
 | WoW Forever 1.60.1 | 16001 | `HideChatButtonReborn_Camelot.toc` |
-| Retail 12.1.5 | 120100, 120105 | `HideChatButtonReborn_Mainline.toc` |
-| fallback | 11509, 16001, 120100, 120105 | `HideChatButtonReborn.toc` |
+| Retail 12.1.5 / 12.1.7 | 120100, 120105, 120107 | `HideChatButtonReborn_Mainline.toc` |
+| fallback | 11509, 16001, 120100, 120105, 120107 | `HideChatButtonReborn.toc` |
 
 ## Features
 
@@ -30,6 +30,7 @@ Lightweight chat toggle button for World of Warcraft Classic Era, World of Warcr
 
 - Inside instances, Blizzard hands chat messages to addons as secret values that cannot be read. The button indicator, missed-message count and toasts still work, but a toast shows the channel name and `(hidden in instance)` instead of the sender and text.
 - Battleground chat toasts are hidden, same as on Forever.
+- Streamer Mode (12.1.7+): when group or whisper message masking is on, those toasts show `(masked)` instead of the text, matching Blizzard's chat.
 - Pressing Enter, Reply or Whisper while chat is hidden opens chat through Blizzard's own code; the addon only notices the input box gained focus and unhides, it never calls chat functions itself.
 
 ## Edit Mode
